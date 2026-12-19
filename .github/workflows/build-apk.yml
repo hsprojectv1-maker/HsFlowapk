@@ -39,24 +39,29 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Pasang Ikon Aplikasi (Hsflow.jpg)
+      - name: Pasang Adaptive Icon Penuh (Hsflow.jpg)
         run: |
           if [ -f "Hsflow.jpg" ]; then
             sudo apt-get update
             sudo apt-get install -y imagemagick
             rm -rf android/app/src/main/res/mipmap-anydpi*
-            for pair in "mipmap-mdpi:48" "mipmap-hdpi:72" "mipmap-xhdpi:96" "mipmap-xxhdpi:144" "mipmap-xxxhdpi:192"; do
-              dir="${pair%%:*}"
-              size="${pair##*:}"
+            for pair in "mipmap-mdpi:48:108" "mipmap-hdpi:72:162" "mipmap-xhdpi:96:216" "mipmap-xxhdpi:144:324" "mipmap-xxxhdpi:192:432"; do
+              IFS=":" read -r dir size asize <<< "$pair"
+              fg_size=$(( asize * 85 / 100 ))
               mkdir -p "android/app/src/main/res/$dir"
               rm -f "android/app/src/main/res/$dir"/ic_launcher*.png
               convert Hsflow.jpg -resize "${size}x${size}^" -gravity center -extent "${size}x${size}" "android/app/src/main/res/$dir/ic_launcher.png"
               cp "android/app/src/main/res/$dir/ic_launcher.png" "android/app/src/main/res/$dir/ic_launcher_round.png"
+              convert Hsflow.jpg -resize "${asize}x${asize}^" -gravity center -extent "${asize}x${asize}" -blur 0x10 "android/app/src/main/res/$dir/ic_launcher_background.png"
+              convert Hsflow.jpg -alpha set -resize "${fg_size}x${fg_size}^" -gravity center -extent "${fg_size}x${fg_size}" -background none -gravity center -extent "${asize}x${asize}" "PNG32:android/app/src/main/res/$dir/ic_launcher_foreground.png"
             done
+            mkdir -p android/app/src/main/res/mipmap-anydpi-v26
+            printf '<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n    <background android:drawable="@mipmap/ic_launcher_background"/>\n    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n</adaptive-icon>\n' > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+            cp android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+            ls -la android/app/src/main/res/mipmap-anydpi-v26/ android/app/src/main/res/mipmap-xxxhdpi/
           else
             echo "Hsflow.jpg tidak ditemukan, memakai ikon default."
           fi
-          grep -rn "ic_launcher_foreground" android/app/src/main/res/ android/app/src/main/AndroidManifest.xml || echo "Aman, tidak ada sisa referensi ic_launcher_foreground."
 
       - name: Build APK Debug
         run: |
